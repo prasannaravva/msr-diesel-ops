@@ -18,6 +18,7 @@ describe("record entry layouts",()=>{
     expect(html).toContain("Set");
     expect(html).toContain('<option value="Barrel">Barrel</option>');
     expect(html).toContain('<option value="Mtr">Mtr.</option>');
+    expect(html).toContain('<option value="Bundle">Bundle</option>');
     expect(html.indexOf(">Site<select")).toBeLessThan(html.indexOf(">Subcontractor<select"));
     expect(html.indexOf(">Subcontractor<select")).toBeLessThan(html.indexOf(">Description<input"));
     for(const [value,label] of [["SMR","SMR"],["Rockteck","Rocktec"],["Balaji","Balaji"],["MSR","N/A"]]) {
@@ -37,6 +38,7 @@ describe("record entry layouts",()=>{
     const html=renderToStaticMarkup(<EditIndentForm item={{id:"existing",revision:1,date:today,siteId:1,subcontract:null,description:"Hydraulic Oil",uom:"Barrel",quantity:"2.000",supplier:"DCM",purchaseDate:today,purchaseSupplier:"Purchased supplier"}} sites={sites} today={today} suppliers={["DCM"]}/>);
     for(const label of ["Correct confirmed purchase","Purchase date","Purchase supplier","Reason for correction","Save changes","Cancel","Not set (legacy)","Mtr."])expect(html).toContain(label);
     expect(html).toContain('value="Barrel" selected=""');
+    expect(html).toContain('<option value="Bundle">Bundle</option>');
     expect(html).toContain('value="Hydraulic Oil"');
     expect(html).toContain('value="Purchased supplier"');
   });
@@ -45,6 +47,10 @@ describe("record entry layouts",()=>{
     expect(html).toContain('value="Mtr" selected=""');
     expect(html).not.toContain("Purchase supplier");
     expect(html).not.toContain("Purchase date");
+  });
+  it("prefills a saved Bundle unit in the correction form",()=>{
+    const html=renderToStaticMarkup(<EditIndentForm item={{id:"existing",revision:0,date:today,siteId:1,subcontract:"SMR",description:"Cables",uom:"Bundle",quantity:"2.000",supplier:"DCM",purchaseDate:null,purchaseSupplier:null}} sites={sites} today={today} suppliers={[]}/>);
+    expect(html).toContain('<option value="Bundle" selected="">Bundle</option>');
   });
   it("shows Confirm purchase, edit and delete icons in order",()=>{
     const row={id:"existing",revision:0,supplier:"DCM",description:"Cable",requestDate:today,purchaseDate:null,canEdit:true};

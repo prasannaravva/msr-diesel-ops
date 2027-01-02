@@ -712,6 +712,7 @@ enum IndentUom {
   Set
   Barrel
   Mtr
+  Bundle
 }
 
 model IndentItem {

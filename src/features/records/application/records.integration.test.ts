@@ -77,6 +77,18 @@ describe.skipIf(!url)("Indent and service records · MySQL",()=>{
     expect(audits[0].before).toMatchObject({uom:"Barrel",quantity:"2.000"});
     expect(audits[1].after).toMatchObject({purchaseSupplier:"Correct supplier",reason:"Invoice correction"});
   });
+  it("persists Bundle through creation, correction, confirmation, history and export",async()=>{
+    const r={...request(),uom:"Bundle"};
+    await createIndents(db,actor(a),[r]);
+    const stored=await getEditableIndent(db,actor(a),r.id);
+    expect(stored.uom).toBe("Bundle");
+    await editIndent(db,actor(a),{...stored,quantity:"3",reason:"Correct bundle count"});
+    await confirmIndent(db,actor(a),{id:r.id,revision:1,date:on,supplier:r.supplier});
+    const history=await indentSuggestions(db,actor(a),a,r.description);
+    expect(history.history[0]).toMatchObject({uom:"Bundle",quantity:"3"});
+    const exported=await listIndents(db,actor(a),{status:"purchased"},true);
+    expect(exported.rows[0]).toMatchObject({uom:"Bundle",quantity:"3"});
+  });
   it("archives only authorized records, preserves purchase and audit details, and permits a replacement",async()=>{
     const r=request();
     const requester:AccessScope={...actor(a),permissions:new Set(["indent.view","indent.create"])};

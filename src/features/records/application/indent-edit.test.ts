@@ -27,11 +27,11 @@ function fixture(item:object=stored){
 }
 
 describe("Indent correction rules",()=>{
-  it("accepts the five choices and labels metres consistently",async()=>{
+  it("accepts all six choices and labels metres consistently",async()=>{
     const {db,create}=fixture();
     for(const uom of UOMS)await createIndents(db,requester,[{...row,id:randomUUID(),uom}]);
-    expect(create.mock.calls.map(call=>call[0].data.uom)).toEqual(["No","L","Set","Barrel","Mtr"]);
-    expect(UOMS.map(uomLabel)).toEqual(["No.","L","Set","Barrel","Mtr."]);
+    expect(create.mock.calls.map(call=>call[0].data.uom)).toEqual(["No","L","Set","Barrel","Mtr","Bundle"]);
+    expect(UOMS.map(uomLabel)).toEqual(["No.","L","Set","Barrel","Mtr.","Bundle"]);
     await expect(createIndents(db,requester,[{...row,uom:"Other"}])).rejects.toThrow();
   });
   it("permits only owners of unconfirmed requests or scoped purchase reviewers, in lists and edit loading",async()=>{
@@ -53,6 +53,12 @@ describe("Indent correction rules",()=>{
     const data=updateMany.mock.calls[0][0].data;
     for(const attr of ["id","createdBy","createdAt","confirmedBy","confirmedAt"])expect(data).not.toHaveProperty(attr);
     expect(audit.mock.calls[0][0].data).toMatchObject({action:"indent.corrected",actorName:"Creator",subjectId:id,before:{uom:"L",quantity:"2.000"},after:{uom:"Mtr",quantity:"3.000",reason:"Correct quantity"}});
+  });
+  it("accepts Bundle in a correction and records it in the audit trail",async()=>{
+    const {db,updateMany,audit}=fixture();
+    await editIndent(db,requester,{...edit,uom:"Bundle"});
+    expect(updateMany.mock.calls[0][0].data.uom).toBe("Bundle");
+    expect(audit.mock.calls[0][0].data.after.uom).toBe("Bundle");
   });
   it("blocks viewers, other creators, and both unauthorized sites before changing records",async()=>{
     const {db,updateMany,audit}=fixture();

@@ -1,6 +1,6 @@
 import type { AccessScope } from "@/features/identity/domain/access";
 
-export const UOMS = ["No", "L", "Set", "Barrel", "Mtr"] as const;
+export const UOMS = ["No", "L", "Set", "Barrel", "Mtr", "Bundle"] as const;
 export type IndentUom = typeof UOMS[number];
 
 export function uomLabel(uom: IndentUom) {
