@@ -1,12 +1,12 @@
 import type { Row, CellObject } from "write-excel-file/node";
 import { Refused } from "@/features/identity/domain/access";
 import type { PaymentView } from "./payments";
-import { subcontractLabel, toPaise } from "../domain/payment";
+import { STATUS_LABEL, subcontractLabel, toPaise } from "../domain/payment";
 import { dateHeading, rangeHeading, reportStyle, reportHeading, reportCell, indianCurrencyFormat, type ReportSheet } from "@/features/exports/report-workbook";
 
 const columns = [
   ["S.No.", 8], ["Supplier", 30], ["Amount (₹)", 20], ["Site", 22],
-  ["Subcontract", 16], ["Purpose", 50], ["Reference", 30],
+  ["Subcontract", 16], ["Purpose", 50], ["Reference", 30], ["Status", 22],
 ] as const;
 export const paymentDateHeading = dateHeading;
 function total(payments:PaymentView[]){
@@ -26,12 +26,15 @@ function totalRow(amount:number,count:number,formula?:string):Row {
   ];
 }
 /** Preserve recorded display names, not the exporting user's identity.
- * A report may include multiple enterers and approving Directors.
+ * A report may include multiple enterers and approving Directors, and payments nobody has approved: the foot then
+ * says how many the approval covers, so it is never read as approving the whole total.
  */
 function signatureRow(payments: PaymentView[], count: number): Row {
   const names = (values: string[]) => [...new Set(values.map(value => value.trim()).filter(Boolean))].join(", ") || "—";
   const entered = `Entered By: ${names(payments.map(p => p.creator))}`;
-  const approved = `Approved By: ${names(payments.filter(p => p.status === "approved").map(p => p.decidedBy))}`;
+  const approvals = payments.filter(p => p.status === "approved");
+  const covers = approvals.length && approvals.length < payments.length ? ` (${approvals.length} of ${payments.length} payments)` : "";
+  const approved = `Approved By: ${names(approvals.map(p => p.decidedBy))}${covers}`;
   const left = Math.ceil(count / 2), right = count - left;
   const height = Math.max(23, 13 * Math.ceil(Math.max(entered.length, approved.length) / (count === 3 ? 34 : 65)) + 8);
   const style = {...reportStyle, fontSize: 9, textColor: "#000000", backgroundColor: "#FFFFFF", height} as const;
@@ -48,7 +51,7 @@ function makeSheet(payments: PaymentView[], heading: string, name: string): Repo
     columns.map(([value]) => ({ ...reportStyle, value, type: String, fontWeight: "bold", backgroundColor: "#DCE8F4", align: "center", height: 25 })),
   ];
   for (const [index,p] of payments.entries()) {
-    const values = [index + 1, p.supplier, p.amount ? Number(p.amount) : "", p.site, subcontractLabel(p.subcontract, ""), p.purpose, p.reference];
+    const values = [index + 1, p.supplier, p.amount ? Number(p.amount) : "", p.site, subcontractLabel(p.subcontract, ""), p.purpose, p.reference, STATUS_LABEL[p.status]];
     rows.push(values.map((value,i)=>i === 0 ? {...reportCell(value,columns[i][1],index),align:"center"} : reportCell(value,columns[i][1],index,i===2)));
   }
   rows.push(totalRow(total(payments),columns.length,payments.length?`SUM(C5:C${4+payments.length})`:undefined));
