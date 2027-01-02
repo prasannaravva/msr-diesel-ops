@@ -3,6 +3,7 @@ import writeExcelFile from "write-excel-file/node";
 import readExcelFile from "read-excel-file/node";
 import { paymentWorkbook } from "./payment-export";
 import type { PaymentView } from "./payments";
+import { STATUS_LABEL } from "../domain/payment";
 
 const payment = (date:string,supplier:string):PaymentView => ({
   id:"private-payment-id",version:1,invoice:null,batchId:"batch",date,siteId:1,site:"Araku",subcontract:"MSR",
@@ -20,9 +21,10 @@ describe("payment proposal Excel export",()=>{
     for(const sheet of parsed.slice(0,2)){
       const rows=sheet.data;
       expect(rows.slice(0,3).map(r=>r[0])).toEqual(["M.S.R. Projects & Minerals (P) Ltd.","HO, Hyderabad","Payment Proposal Sheet "+sheet.sheet]);
-      expect(rows[3]).toEqual(["S.No.","Supplier","Amount (₹)","Site","Subcontract","Purpose","Reference"]);
+      expect(rows[3]).toEqual(["S.No.","Supplier","Amount (₹)","Site","Subcontract","Purpose","Reference","Status"]);
       expect(rows[4].slice(0,3)).toEqual([1,expect.any(String),210200.50]);
       expect(rows[4][4]).toBe("N/A");
+      expect(rows[4][7]).toBe("Approved");
       expect(rows[6][0]).toBe("Entered By: Accountant");
       expect(rows[6][4]).toBe("Approved By: Director");
       expect(JSON.stringify(rows)).not.toContain("private-payment-id");
@@ -31,7 +33,7 @@ describe("payment proposal Excel export",()=>{
     expect(parsed[0].data[5].slice(1,3)).toEqual(["TOTAL",210200.50]);
     expect(parsed[2].data.at(-2)?.slice(0,3)).toEqual(["TOTAL",420401,2]);
     expect(parsed[1].data[4][1]).toBe("Supplier B");
-    expect(sheets[0]).toMatchObject({stickyRowsCount:4,showGridLines:false,columns:expect.arrayContaining([{width:50}]),data:expect.arrayContaining([expect.arrayContaining([expect.objectContaining({columnSpan:7,backgroundColor:"#C4D7EB",align:"center"})])])});
+    expect(sheets[0]).toMatchObject({stickyRowsCount:4,showGridLines:false,columns:expect.arrayContaining([{width:50}]),data:expect.arrayContaining([expect.arrayContaining([expect.objectContaining({columnSpan:8,backgroundColor:"#C4D7EB",align:"center"})])])});
   });
   it("exports corrected subcontract labels but retains unknown historical entries and exact totals",async()=>{
     const values = ["MSR","SMR","Rockteck","Balaji",null] as const;
@@ -61,11 +63,20 @@ describe("payment proposal Excel export",()=>{
     const [sheet]=paymentWorkbook(rows);
     const footer=sheet.data.at(-1)!;
     expect(footer[0]).toMatchObject({value:"Entered By: Accountant, Murali",align:"left",fontSize:9,columnSpan:4});
-    expect(footer[4]).toMatchObject({value:"Approved By: Director, Second Director",align:"right",fontSize:9,columnSpan:3});
+    expect(footer[4]).toMatchObject({value:"Approved By: Director, Second Director (3 of 5 payments)",align:"right",fontSize:9,columnSpan:4});
     const [pending]=paymentWorkbook([{...rows[1],status:"pending"}]);
     expect(pending.data.at(-1)?.[4]).toMatchObject({value:"Approved By: —"});
     expect(JSON.stringify(sheet.data)).not.toContain("Holding Director");
     expect(JSON.stringify(sheet.data)).not.toContain("Clarifying Director");
+  });
+  it("shows each payment's status and how much of a mixed total is approved, on every sheet",async()=>{
+    const held={...payment("2026-10-30","Held supplier"),status:"held" as const,decidedBy:"Holding Director"};
+    const sheets=paymentWorkbook([payment("2026-10-31","Approved supplier"),payment("2026-10-30","Other supplier"),held]);
+    const [approvedDay,mixedDay,total]=await readExcelFile(Buffer.from(await writeExcelFile(sheets).toBuffer()));
+    expect(approvedDay.data.at(-1)?.[4]).toBe("Approved By: Director");
+    expect(mixedDay.data.slice(4,6).map(row=>row[7])).toEqual(["Approved",STATUS_LABEL.held]);
+    expect(mixedDay.data.at(-1)?.[4]).toBe("Approved By: Director (1 of 2 payments)");
+    expect(total.data.at(-1)?.[2]).toBe("Approved By: Director (2 of 3 payments)");
   });
   it("uses the requested date even when there are no payments",async()=>{
     const [sheet]=await readExcelFile(Buffer.from(await writeExcelFile(paymentWorkbook([],"2026-10-31","2026-10-31")).toBuffer()));

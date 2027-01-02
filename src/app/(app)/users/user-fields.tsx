@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { startTransition, useActionState, useState } from "react";
 import type { FormState } from "@/app/form-state";
 import { hasSiteAssignment, SITE_REQUIRED } from "@/features/identity/domain/site-assignment";
 
@@ -42,14 +42,18 @@ export function UserForm({ roles, sites, user, canGiveAllSites, action, submit, 
     return result;
   }, {});
   return (
-    <form className="form" action={run} aria-busy={pending} onSubmit={event => {
+    // Not `action={run}`: React resets such a form when the action ends. The role and sites would then show, and next
+    // time send, their first values while the state above still held the chosen ones.
+    <form className="form" aria-busy={pending} onSubmit={event => {
+      event.preventDefault();
       if (!hasSiteAssignment(allSites, siteIds)) {
-        event.preventDefault();
         setSiteError(true);
         event.currentTarget.querySelector<HTMLInputElement>('input[name="allSites"], input[name="siteIds"]')?.focus();
         return;
       }
-      if (restore && !window.confirm(`Restore ${user?.name}'s account? Continue only if this is the same person. They will receive a new temporary password and their existing history will be retained.`)) event.preventDefault();
+      if (restore && !window.confirm(`Restore ${user?.name}'s account? Continue only if this is the same person. They will receive a new temporary password and their existing history will be retained.`)) return;
+      const form = new FormData(event.currentTarget);
+      startTransition(() => run(form));
     }}>
       {!user && <label>Mobile number<input name="mobile" type="tel" inputMode="numeric" value={mobile} onChange={e => setMobile(e.target.value)} required autoComplete="off" /></label>}
       <label>Name<input name="name" value={name} onChange={e => setName(e.target.value)} readOnly={restore} required autoComplete="off" /></label>
